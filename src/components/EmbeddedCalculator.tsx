@@ -182,7 +182,7 @@ export const EmbeddedCalculator: React.FC<EmbeddedCalculatorProps> = React.memo(
   }, []);
 
   return (
-    <section id="calculator" className="px-4 sm:px-6 lg:px-12 max-w-5xl mx-auto w-full mb-20 sm:mb-24">
+    <section id="calculator" className="scroll-mt-44 sm:scroll-mt-36 px-4 sm:px-6 lg:px-12 max-w-5xl mx-auto w-full mb-20 sm:mb-24">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}

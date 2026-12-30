@@ -786,7 +786,7 @@ const YieldMetricsCard: React.FC<YieldMetricsCardProps> = React.memo(({
             {formatPaybackLabel(paybackMonths)}
           </div>
           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-            {paybackMonths === 'N/A' ? 'SaaS exceeds current spend' : 'Rapid capital recovery'}
+            {paybackMonths === 'N/A' ? 'SaaS meets or exceeds current spend' : 'Rapid capital recovery'}
           </div>
         </div>
 

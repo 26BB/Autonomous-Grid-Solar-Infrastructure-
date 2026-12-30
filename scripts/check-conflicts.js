@@ -10,10 +10,11 @@ try {
     process.exit(1);
   }
 } catch (err) {
-  if (err && err.status === 1) {
+  const stderr = err && err.stderr ? String(err.stderr).trim() : '';
+  if (err && err.status === 1 && !stderr) {
     console.log('✓ Conflict check passed: 0 merge markers found.');
     process.exit(0);
   }
-  console.error('\n❌ Conflict check failed unexpectedly:', err && err.message ? err.message : err);
+  console.error('\n❌ Conflict check failed unexpectedly:', stderr || (err && err.message ? err.message : err));
   process.exit(1);
 }
