@@ -2,6 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { InfrastructureProfile, ThreatVector } from '../types';
 import { useEmailInput } from '../utils/useEmailInput';
+import {
+  getRequiredDocks,
+  calculatePaybackMonths,
+  formatPaybackLabel,
+} from '../utils/modelCalculations';
 
 interface ModelerScreenProps {
   initialProfile?: InfrastructureProfile;
@@ -334,14 +339,15 @@ const LineMilesSlider: React.FC<LineMilesSliderProps> = React.memo(({
   return (
     <div className="flex flex-col gap-2 pt-2">
       <div className="flex justify-between items-center">
-        <span className="text-xs font-mono uppercase text-slate-300">
+        <label htmlFor="modeler-line-miles" className="text-xs font-mono uppercase text-slate-300">
           {label}
-        </span>
+        </label>
         <span className="text-lg font-headline font-bold text-[#00E5FF]">
           {badge}
         </span>
       </div>
       <input
+        id="modeler-line-miles"
         type="range"
         min={minMiles}
         max={maxMiles}
@@ -351,9 +357,23 @@ const LineMilesSlider: React.FC<LineMilesSliderProps> = React.memo(({
         className="w-full"
       />
       <div className="flex justify-between text-[11px] font-mono text-slate-500">
-        <span>{profile === 'solar' ? '10 MW' : '500 mi (Compact Substation)'}</span>
-        <span>{profile === 'solar' ? '150 MW' : '2,500 mi'}</span>
-        <span>{profile === 'solar' ? '300 MW' : '5,000 mi (Multi-County G&T)'}</span>
+        <span>
+          {profile === 'solar'
+            ? '10 MW'
+            : profile === 'iou'
+            ? '1,000 mi (Regional G&T)'
+            : '500 mi (Compact Substation)'}
+        </span>
+        <span>
+          {profile === 'solar' ? '150 MW' : profile === 'iou' ? '5,500 mi' : '2,500 mi'}
+        </span>
+        <span>
+          {profile === 'solar'
+            ? '300 MW'
+            : profile === 'iou'
+            ? '10,000 mi (Multi-State G&T)'
+            : '5,000 mi (Multi-County G&T)'}
+        </span>
       </div>
     </div>
   );
@@ -375,9 +395,9 @@ const InspectionSpendSlider: React.FC<InspectionSpendSliderProps> = React.memo((
     <div className="flex flex-col gap-2 pt-2">
       <div className="flex justify-between items-center">
         <div>
-          <span className="text-xs font-mono uppercase text-slate-300">
+          <label htmlFor="modeler-annual-spend" className="text-xs font-mono uppercase text-slate-300">
             Current Annual Inspection Spend
-          </span>
+          </label>
           <span className="block text-[11px] text-slate-400 font-mono">
             Helicopters, foot patrols, bucket trucks &amp; manual UAV
           </span>
@@ -387,6 +407,7 @@ const InspectionSpendSlider: React.FC<InspectionSpendSliderProps> = React.memo((
         </span>
       </div>
       <input
+        id="modeler-annual-spend"
         type="range"
         min={50000}
         max={600000}
@@ -418,11 +439,12 @@ const ThreatVectorSelect: React.FC<ThreatVectorSelectProps> = React.memo(({
 }) => {
   return (
     <div className="flex flex-col gap-2 pt-2">
-      <label className="text-xs font-mono uppercase text-slate-300">
+      <label htmlFor="modeler-threat-vector" className="text-xs font-mono uppercase text-slate-300">
         Primary Operational Threat Vector
       </label>
       <div className="relative">
         <select
+          id="modeler-threat-vector"
           value={threat}
           onChange={(e) => onSelectThreat(e.target.value as ThreatVector)}
           className="w-full bg-[#0B0F19] border border-[#2A374F] rounded-lg p-3 text-sm text-slate-200 font-mono focus:border-[#00E5FF] focus:outline-none appearance-none cursor-pointer pr-10"
@@ -474,6 +496,7 @@ const GrantMatchingCard: React.FC<GrantMatchingCardProps> = React.memo(({
         <label className="relative inline-flex items-center cursor-pointer">
           <input
             type="checkbox"
+            aria-label="Apply BIL Section 40101(d) / DOE GRIP 75% Match"
             checked={grantActive}
             onChange={(e) => onToggleGrant(e.target.checked)}
             className="sr-only peer"
@@ -760,10 +783,10 @@ const YieldMetricsCard: React.FC<YieldMetricsCardProps> = React.memo(({
             Payback Timeline
           </div>
           <div className="text-xl font-headline font-bold text-white mt-1">
-            {paybackMonths} Months
+            {formatPaybackLabel(paybackMonths)}
           </div>
           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-            Rapid capital recovery
+            {paybackMonths === 'N/A' ? 'SaaS meets or exceeds current spend' : 'Rapid capital recovery'}
           </div>
         </div>
 
@@ -775,7 +798,7 @@ const YieldMetricsCard: React.FC<YieldMetricsCardProps> = React.memo(({
             ${Math.round(grantOffset).toLocaleString()}
           </div>
           <div className="text-[10px] text-slate-500 font-mono mt-0.5">
-            75% Non-dilutive match
+            {grantActive ? '75% Non-dilutive match' : 'Grant match disabled'}
           </div>
         </div>
 
@@ -1001,8 +1024,7 @@ export const ModelerScreen: React.FC<ModelerScreenProps> = React.memo(({
   // Dynamic calculations matching exact formulas
   const calculations = useMemo(() => {
     // Docks required: approx 1 dock per 900-950 miles, or per 25-30 MW solar
-    const dockDivisor = profile === 'solar' ? 25 : 950;
-    const docks = Math.max(1, Math.round(miles / dockDivisor));
+    const docks = getRequiredDocks(profile, miles);
 
     const threeYearBaseline = spend * 3;
 
@@ -1020,13 +1042,8 @@ export const ModelerScreen: React.FC<ModelerScreenProps> = React.memo(({
     const netSavings = Math.max(0, threeYearBaseline - aeroDock3YrTotal);
     const savingsPct = threeYearBaseline > 0 ? Math.min(84, Math.round((netSavings / threeYearBaseline) * 100)) : 0;
 
-    // Payback in months
-    const annualOpSaving = spend - recurringSaaSAnnual;
-    let paybackMonths = '3.2';
-    if (annualOpSaving > 0) {
-      const calculatedMonths = (effectiveCapex / annualOpSaving) * 12;
-      paybackMonths = Math.min(24, Math.max(2.4, calculatedMonths)).toFixed(1);
-    }
+    // Payback in months ('N/A' when recurring SaaS meets or exceeds annual spend)
+    const paybackMonths = calculatePaybackMonths(effectiveCapex, spend, recurringSaaSAnnual);
 
     // Threat risk reduction
     let riskReduction = '94.2%';

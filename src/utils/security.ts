@@ -32,12 +32,16 @@ export function isValidEmail(email: string): boolean {
 }
 
 /**
- * Sanitizes input text by checking type safety, enforcing max length limits, stripping ASCII/C1 control characters and Trojan Source BIDI formatting, and escaping HTML special characters.
+ * Strips CRLF injection characters, unpaired UTF-16 surrogates, C0/C1 control
+ * characters, zero-width spaces, and Unicode BIDI formatting characters while
+ * trimming and bounding length. Suitable for React JSX state where text nodes
+ * are automatically escaped.
  */
-export function sanitizeInput(input: string, maxLength: number = 2000): string {
+export function stripControlChars(input: string, maxLength: number = 2000): string {
   if (!input || typeof input !== 'string') return '';
-  const trimmed = input.trim().slice(0, maxLength);
-  return trimmed
+  return input
+    .trim()
+    .slice(0, maxLength)
     // Security: Normalize CRLF line endings and strip standalone carriage returns (\r / \x0D) to prevent CRLF injection
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '')
@@ -45,6 +49,15 @@ export function sanitizeInput(input: string, maxLength: number = 2000): string {
     .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
     // Security: Strip C0/C1 control characters, zero-width spaces, and Unicode BIDI formatting (Trojan Source attacks)
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u0080-\u009F\u200B-\u200D\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+    // Security: Trim again after removing invisible characters so whitespace-only payloads become empty
+    .trim();
+}
+
+/**
+ * Sanitizes input text by checking type safety, enforcing max length limits, stripping ASCII/C1 control characters and Trojan Source BIDI formatting, and escaping HTML special characters.
+ */
+export function sanitizeInput(input: string, maxLength: number = 2000): string {
+  return stripControlChars(input, maxLength)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

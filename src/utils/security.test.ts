@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { isValidEmail, sanitizeInput } from './security';
+import { isValidEmail, sanitizeInput, stripControlChars } from './security';
 
 describe('isValidEmail', () => {
   it('validates correct email addresses', () => {
@@ -110,6 +110,8 @@ describe('sanitizeInput', () => {
   it('strips C1 control characters, zero-width spaces, and BIDI Trojan Source characters', () => {
     const bidiInput = 'user\u202E@domain.com\u200B\u0085';
     assert.equal(sanitizeInput(bidiInput), 'user@domain.com');
+    assert.equal(sanitizeInput('\u200B   \u200B'), '');
+    assert.equal(sanitizeInput('\u200B  user@domain.com  \u200B'), 'user@domain.com');
   });
 
   it('strips unpaired Unicode surrogates safely', () => {
@@ -178,5 +180,13 @@ describe('sanitizeInput', () => {
     const cleanRAndD = sanitizeInput(rAndD, 254);
     assert.equal(isValidEmail(cleanRAndD), true);
     assert.equal(cleanRAndD.includes('&amp;'), true);
+  });
+});
+
+describe('stripControlChars', () => {
+  it('strips control, BIDI, and CRLF characters while preserving quotes and ampersands for React JSX', () => {
+    assert.equal(stripControlChars("\u200B  O'Brien & Co.\r\nLine 2\x00  \u200B"), "O'Brien & Co.\nLine 2");
+    assert.equal(stripControlChars('\u200B   \u200B'), '');
+    assert.equal(stripControlChars("o'brien@coop.org", 254), "o'brien@coop.org");
   });
 });

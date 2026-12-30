@@ -45,10 +45,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
         {/* Navigation Links */}
         <nav className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-headline font-medium">
           <button
-            onClick={() => {
-              if (currentView !== 'home') onNavigateView('home');
-              setTimeout(() => onScrollToSection('solutions'), 50);
-            }}
+            onClick={() => onScrollToSection('solutions')}
             className="text-slate-600 hover:text-[#0284C7] transition-colors cursor-pointer"
           >
             Solutions
@@ -66,10 +63,7 @@ export const Header: React.FC<HeaderProps> = React.memo(({
             Part 108 & BVLOS
           </button>
           <button
-            onClick={() => {
-              if (currentView !== 'home') onNavigateView('home');
-              setTimeout(() => onScrollToSection('calculator'), 50);
-            }}
+            onClick={() => onScrollToSection('calculator')}
             className="text-slate-600 hover:text-[#0284C7] transition-colors cursor-pointer"
           >
             Economics & ROI

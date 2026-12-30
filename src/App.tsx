@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Header } from './components/Header';
 import { HeroTelemetryCard } from './components/HeroTelemetryCard';
@@ -16,11 +16,15 @@ import { Part108Modal } from './components/Part108Modal';
 import { ProposalPackageModal } from './components/ProposalPackageModal';
 import { ContactPortalModal } from './components/ContactPortalModal';
 import { Footer } from './components/Footer';
+import { getRequiredDocks } from './utils/modelCalculations';
 
 
 export default function App() {
   const [currentView, setCurrentView] = useState<'home' | 'modeler'>('home');
   const [selectedProfile, setSelectedProfile] = useState<'coop' | 'solar' | 'iou'>('coop');
+  const pendingSectionRef = useRef<string | null>(null);
+  const currentViewRef = useRef<'home' | 'modeler'>(currentView);
+  currentViewRef.current = currentView;
 
   // Modal states
   const [isBoardBriefOpen, setIsBoardBriefOpen] = useState(false);
@@ -53,12 +57,33 @@ export default function App() {
   // Memoized handlers to prevent unnecessary component re-renders
   const handleScrollToSection = useCallback((sectionId: string) => {
     const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+    if (currentViewRef.current !== 'home') {
+      // Switch back even if the outgoing home view is still exiting in AnimatePresence
+      setCurrentView('home');
     }
+    if (el) {
+      pendingSectionRef.current = null;
+      el.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    // Defer scroll until AnimatePresence finishes exiting the modeler view and mounts home
+    pendingSectionRef.current = sectionId;
+  }, []);
+
+  const handleAnimateExitComplete = useCallback(() => {
+    const sectionId = pendingSectionRef.current;
+    if (!sectionId) return;
+    pendingSectionRef.current = null;
+    requestAnimationFrame(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
   }, []);
 
   const handleNavigateView = useCallback((view: 'home' | 'modeler') => {
+    pendingSectionRef.current = null;
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -112,15 +137,17 @@ export default function App() {
 
   const handleOpenQuickProposal = useCallback(
     (summary: { profile: string; size: string; savings: string }) => {
-      const numericSavings = parseInt(summary.savings.replace(/[^0-9]/g, '')) * 3 || 420000;
-      const numericSize = parseInt(summary.size.replace(/[^0-9]/g, '')) || 1500;
+      const numericSavings = parseInt(summary.savings.replace(/[^0-9]/g, ''), 10) * 3 || 420000;
+      const numericSize = parseInt(summary.size.replace(/[^0-9]/g, ''), 10) || 1500;
+      const profileKey = summary.profile === 'Community Solar' ? 'solar' : 'coop';
+      const docks = getRequiredDocks(profileKey, numericSize);
       setProposalPackageData({
         profile: summary.profile,
         miles: numericSize,
         savings: numericSavings,
-        docks: Math.max(1, Math.round(numericSize / 950)),
-        grantOffset: Math.max(1, Math.round(numericSize / 950)) * 35000 * 0.75,
-        effectiveCapex: Math.max(1, Math.round(numericSize / 950)) * 35000 * 0.25,
+        docks,
+        grantOffset: docks * 35000 * 0.75,
+        effectiveCapex: docks * 35000 * 0.25,
       });
       setIsProposalPackageOpen(true);
     },
@@ -141,8 +168,7 @@ export default function App() {
 
   // Performance optimization: Memoized button handler for Hero section scroll navigation
   const handleExploreSolutions = useCallback(() => {
-    setCurrentView('home');
-    setTimeout(() => handleScrollToSection('solutions'), 50);
+    handleScrollToSection('solutions');
   }, [handleScrollToSection]);
 
   return (
@@ -220,7 +246,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="w-full flex-1 py-8 sm:py-12">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" onExitComplete={handleAnimateExitComplete}>
           {currentView === 'home' ? (
             <motion.div
               key="home-view"

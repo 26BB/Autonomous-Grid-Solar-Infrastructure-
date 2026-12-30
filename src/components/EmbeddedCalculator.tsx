@@ -182,7 +182,7 @@ export const EmbeddedCalculator: React.FC<EmbeddedCalculatorProps> = React.memo(
   }, []);
 
   return (
-    <section className="px-4 sm:px-6 lg:px-12 max-w-5xl mx-auto w-full mb-20 sm:mb-24">
+    <section id="calculator" className="scroll-mt-44 sm:scroll-mt-36 px-4 sm:px-6 lg:px-12 max-w-5xl mx-auto w-full mb-20 sm:mb-24">
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         whileInView={{ opacity: 1, y: 0 }}
@@ -233,7 +233,7 @@ export const EmbeddedCalculator: React.FC<EmbeddedCalculatorProps> = React.memo(
 
             <div>
               <div className="flex justify-between items-center mb-2">
-                <label className="text-xs font-mono text-slate-300 uppercase">
+                <label htmlFor="embedded-calc-slider" className="text-xs font-mono text-slate-300 uppercase">
                   {profile === 'coop' ? 'Total Line Miles' : 'Portfolio Capacity (MW)'}
                 </label>
                 <span className="text-sm font-headline font-bold text-[#00E5FF]">
@@ -241,6 +241,7 @@ export const EmbeddedCalculator: React.FC<EmbeddedCalculatorProps> = React.memo(
                 </span>
               </div>
               <input
+                id="embedded-calc-slider"
                 type="range"
                 min={profile === 'coop' ? 200 : 5}
                 max={profile === 'coop' ? 8000 : 100}
