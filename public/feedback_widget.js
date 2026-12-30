@@ -28,7 +28,11 @@
       // Security: Safely handle circular objects or non-serializable arguments to prevent crashes
       message: args.map(a => {
         if (a instanceof Error) {
-          return a.stack || a.message || 'Error';
+          try {
+            return a.stack || a.message || 'Error';
+          } catch (e) {
+            return '[Unserializable Error]';
+          }
         }
         if (typeof a === 'object' && a !== null) {
           try {
@@ -266,6 +270,9 @@
   // 5. DOM Elements & State
   let selectedType = "Bug";
   let closeTimeoutId = null;
+  let activeSubmissionId = 0;
+  let previousFocusedElement = null;
+  const FOCUSABLE_SELECTOR = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
   const triggerBtn = document.getElementById('fbTriggerBtn');
   const overlay = document.getElementById('fbModalOverlay');
   const closeBtn = document.getElementById('fbCloseBtn');
@@ -277,12 +284,19 @@
   const formContainer = document.getElementById('fbFormContainer');
   const successMsg = document.getElementById('fbSuccessMsg');
 
+  const getFocusableElements = () =>
+    Array.from(overlay.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (node) => node.offsetWidth > 0 || node.offsetHeight > 0 || node === document.activeElement
+    );
+
   // Toggle Modal
   triggerBtn.addEventListener('click', () => {
     if (closeTimeoutId !== null) {
       clearTimeout(closeTimeoutId);
       closeTimeoutId = null;
     }
+    activeSubmissionId += 1;
+    previousFocusedElement = document.activeElement;
     overlay.classList.add('active');
     if (capturedErrors.length > 0) {
       consoleBadge.textContent = `⚠️ ${capturedErrors.length} errors captured`;
@@ -297,12 +311,22 @@
       clearTimeout(closeTimeoutId);
       closeTimeoutId = null;
     }
+    activeSubmissionId += 1;
     overlay.classList.remove('active');
     formContainer.style.display = 'block';
     successMsg.style.display = 'none';
     messageInput.value = '';
     submitBtn.disabled = false;
     submitBtn.textContent = "Send to Team";
+    const returnTarget = previousFocusedElement && typeof previousFocusedElement.focus === 'function'
+      ? previousFocusedElement
+      : triggerBtn;
+    previousFocusedElement = null;
+    if (returnTarget && returnTarget.isConnected) {
+      returnTarget.focus();
+    } else {
+      triggerBtn.focus();
+    }
   };
 
   closeBtn.addEventListener('click', closeModal);
@@ -310,9 +334,28 @@
     if (e.target === overlay) closeModal();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay.classList.contains('active')) {
+    if (!overlay.classList.contains('active')) return;
+    if (e.key === 'Escape') {
       closeModal();
-      triggerBtn.focus();
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = getFocusableElements();
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const firstEl = focusables[0];
+      const lastEl = focusables[focusables.length - 1];
+      if (e.shiftKey) {
+        if (document.activeElement === firstEl || !overlay.contains(document.activeElement)) {
+          e.preventDefault();
+          lastEl.focus();
+        }
+      } else if (document.activeElement === lastEl || !overlay.contains(document.activeElement)) {
+        e.preventDefault();
+        firstEl.focus();
+      }
     }
   });
 
@@ -377,6 +420,7 @@
       return;
     }
 
+    const submissionId = ++activeSubmissionId;
     submitBtn.disabled = true;
     submitBtn.textContent = "Submitting...";
 
@@ -402,12 +446,18 @@
       console.warn("Feedback network request sent (no-cors mode):", err);
     }
 
+    if (submissionId !== activeSubmissionId || !overlay.classList.contains('active')) {
+      return;
+    }
+
     formContainer.style.display = 'none';
     successMsg.style.display = 'block';
 
     closeTimeoutId = setTimeout(() => {
       closeTimeoutId = null;
-      closeModal();
+      if (submissionId === activeSubmissionId && overlay.classList.contains('active')) {
+        closeModal();
+      }
     }, 2200);
   });
 })();

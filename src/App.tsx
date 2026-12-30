@@ -23,6 +23,8 @@ export default function App() {
   const [currentView, setCurrentView] = useState<'home' | 'modeler'>('home');
   const [selectedProfile, setSelectedProfile] = useState<'coop' | 'solar' | 'iou'>('coop');
   const pendingSectionRef = useRef<string | null>(null);
+  const currentViewRef = useRef<'home' | 'modeler'>(currentView);
+  currentViewRef.current = currentView;
 
   // Modal states
   const [isBoardBriefOpen, setIsBoardBriefOpen] = useState(false);
@@ -55,6 +57,10 @@ export default function App() {
   // Memoized handlers to prevent unnecessary component re-renders
   const handleScrollToSection = useCallback((sectionId: string) => {
     const el = document.getElementById(sectionId);
+    if (currentViewRef.current !== 'home') {
+      // Switch back even if the outgoing home view is still exiting in AnimatePresence
+      setCurrentView('home');
+    }
     if (el) {
       pendingSectionRef.current = null;
       el.scrollIntoView({ behavior: 'smooth' });
@@ -62,7 +68,6 @@ export default function App() {
     }
     // Defer scroll until AnimatePresence finishes exiting the modeler view and mounts home
     pendingSectionRef.current = sectionId;
-    setCurrentView('home');
   }, []);
 
   const handleAnimateExitComplete = useCallback(() => {

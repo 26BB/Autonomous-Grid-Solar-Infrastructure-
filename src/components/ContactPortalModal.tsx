@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { sanitizeInput } from '../utils/security';
+import { sanitizeInput, stripControlChars } from '../utils/security';
 import { useEmailInput } from '../utils/useEmailInput';
 import { useModalFocusTrap } from '../utils/useModalFocusTrap';
 
@@ -37,16 +37,6 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
   }, [isOpen, handleClose]);
 
   if (!isOpen) return null;
-
-  const stripControlChars = (value: string, maxLength: number) =>
-    value
-      .trim()
-      .slice(0, maxLength)
-      .replace(/\r\n/g, '\n')
-      .replace(/\r/g, '')
-      .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
-      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u0080-\u009F\u200B-\u200D\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
-      .trim();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

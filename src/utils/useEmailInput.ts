@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { isValidEmail, sanitizeInput } from './security';
+import { isValidEmail, sanitizeInput, stripControlChars } from './security';
 
 export interface UseEmailInputReturn {
   email: string;
@@ -41,7 +41,9 @@ export function useEmailInput(initialValue: string = ''): UseEmailInputReturn {
       return { isValid: false, cleanEmail: res.cleanEmail };
     }
     setError(null);
-    setEmail(res.cleanEmail);
+    // Keep unescaped text in React state because JSX escapes text nodes automatically
+    // (avoiding literal "&#x27;" / "&amp;" display and double-escaping on resubmit).
+    setEmail(stripControlChars(email, 254));
     return { isValid: true, cleanEmail: res.cleanEmail };
   }, [email]);
 
