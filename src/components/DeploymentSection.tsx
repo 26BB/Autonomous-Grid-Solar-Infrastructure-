@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useEmailInput } from '../utils/useEmailInput';
 
@@ -12,14 +12,27 @@ export const DeploymentSection: React.FC = React.memo(() => {
     resetEmail,
   } = useEmailInput();
   const [deploymentSubmitted, setDeploymentSubmitted] = useState(false);
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current !== null) {
+        clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleDeploymentSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     const { isValid } = validateAndSanitize('Please enter a valid corporate or co-op email address.');
     if (!isValid) return;
 
+    if (resetTimerRef.current !== null) {
+      clearTimeout(resetTimerRef.current);
+    }
     setDeploymentSubmitted(true);
-    setTimeout(() => {
+    resetTimerRef.current = setTimeout(() => {
+      resetTimerRef.current = null;
       setDeploymentSubmitted(false);
       resetEmail();
     }, 4500);

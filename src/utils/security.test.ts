@@ -110,6 +110,8 @@ describe('sanitizeInput', () => {
   it('strips C1 control characters, zero-width spaces, and BIDI Trojan Source characters', () => {
     const bidiInput = 'user\u202E@domain.com\u200B\u0085';
     assert.equal(sanitizeInput(bidiInput), 'user@domain.com');
+    assert.equal(sanitizeInput('\u200B   \u200B'), '');
+    assert.equal(sanitizeInput('\u200B  user@domain.com  \u200B'), 'user@domain.com');
   });
 
   it('strips unpaired Unicode surrogates safely', () => {

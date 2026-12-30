@@ -27,6 +27,9 @@
       type: 'console_error',
       // Security: Safely handle circular objects or non-serializable arguments to prevent crashes
       message: args.map(a => {
+        if (a instanceof Error) {
+          return a.stack || a.message || 'Error';
+        }
         if (typeof a === 'object' && a !== null) {
           try {
             return JSON.stringify(a);
@@ -34,7 +37,11 @@
             return '[Unserializable Object]';
           }
         }
-        return String(a);
+        try {
+          return String(a);
+        } catch (e) {
+          return '[Unserializable Value]';
+        }
       }).join(' '),
       time: new Date().toISOString()
     });
@@ -217,26 +224,26 @@
   // 4. Render Widget DOM
   const widgetContainer = document.createElement('div');
   widgetContainer.innerHTML = `
-    <button class="feedback-btn-trigger" id="fbTriggerBtn">
-      <span>💬</span> Feedback
+    <button type="button" class="feedback-btn-trigger" id="fbTriggerBtn" aria-haspopup="dialog">
+      <span aria-hidden="true">💬</span> Feedback
     </button>
 
-    <div class="feedback-modal-overlay" id="fbModalOverlay">
+    <div class="feedback-modal-overlay" id="fbModalOverlay" role="dialog" aria-modal="true" aria-labelledby="fbModalTitle">
       <div class="feedback-card">
         <div class="feedback-header">
-          <h3>Send Feedback to Dev Team</h3>
-          <button class="feedback-close" id="fbCloseBtn">&times;</button>
+          <h3 id="fbModalTitle">Send Feedback to Dev Team</h3>
+          <button type="button" class="feedback-close" id="fbCloseBtn" aria-label="Close feedback modal">&times;</button>
         </div>
 
         <div id="fbFormContainer">
-          <div class="feedback-type-tabs">
-            <button class="feedback-tab-btn active" data-type="Bug">🐞 Bug</button>
-            <button class="feedback-tab-btn" data-type="Feature">💡 Feature</button>
-            <button class="feedback-tab-btn" data-type="General">💬 General</button>
+          <div class="feedback-type-tabs" role="group" aria-label="Feedback category">
+            <button type="button" class="feedback-tab-btn active" data-type="Bug" aria-pressed="true">🐞 Bug</button>
+            <button type="button" class="feedback-tab-btn" data-type="Feature" aria-pressed="false">💡 Feature</button>
+            <button type="button" class="feedback-tab-btn" data-type="General" aria-pressed="false">💬 General</button>
           </div>
 
-          <textarea class="feedback-textarea" id="fbMessage" maxlength="2000" placeholder="Describe the issue or feature request in detail..."></textarea>
-          <input type="email" class="feedback-input-email" id="fbEmail" maxlength="254" placeholder="Your email (optional, for update notifications)" />
+          <textarea class="feedback-textarea" id="fbMessage" aria-label="Feedback description" maxlength="2000" placeholder="Describe the issue or feature request in detail..."></textarea>
+          <input type="email" class="feedback-input-email" id="fbEmail" aria-label="Your email (optional)" maxlength="254" placeholder="Your email (optional, for update notifications)" />
 
           <div class="feedback-metadata-badge">
             <span id="fbMetaInfo">Auto-attaching: URL, Device</span>
@@ -244,11 +251,11 @@
           </div>
 
           <div class="feedback-actions">
-            <button class="feedback-submit-btn" id="fbSubmitBtn">Send to Team</button>
+            <button type="button" class="feedback-submit-btn" id="fbSubmitBtn">Send to Team</button>
           </div>
         </div>
 
-        <div class="feedback-alert-success" id="fbSuccessMsg">
+        <div class="feedback-alert-success" id="fbSuccessMsg" role="status" aria-live="polite">
           🎉 Thank you! Our AI agents are reviewing your feedback right now.
         </div>
       </div>
@@ -258,6 +265,7 @@
 
   // 5. DOM Elements & State
   let selectedType = "Bug";
+  let closeTimeoutId = null;
   const triggerBtn = document.getElementById('fbTriggerBtn');
   const overlay = document.getElementById('fbModalOverlay');
   const closeBtn = document.getElementById('fbCloseBtn');
@@ -271,31 +279,52 @@
 
   // Toggle Modal
   triggerBtn.addEventListener('click', () => {
+    if (closeTimeoutId !== null) {
+      clearTimeout(closeTimeoutId);
+      closeTimeoutId = null;
+    }
     overlay.classList.add('active');
     if (capturedErrors.length > 0) {
       consoleBadge.textContent = `⚠️ ${capturedErrors.length} errors captured`;
     } else {
       consoleBadge.textContent = ``;
     }
+    messageInput.focus();
   });
 
   const closeModal = () => {
+    if (closeTimeoutId !== null) {
+      clearTimeout(closeTimeoutId);
+      closeTimeoutId = null;
+    }
     overlay.classList.remove('active');
     formContainer.style.display = 'block';
     successMsg.style.display = 'none';
     messageInput.value = '';
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Send to Team";
   };
 
   closeBtn.addEventListener('click', closeModal);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) closeModal();
   });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && overlay.classList.contains('active')) {
+      closeModal();
+      triggerBtn.focus();
+    }
+  });
 
   // Tab Selection
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      tabBtns.forEach(b => b.classList.remove('active'));
+      tabBtns.forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       selectedType = btn.getAttribute('data-type');
     });
   });
@@ -310,18 +339,43 @@
 
     const rawEmail = emailInput.value.trim();
     if (rawEmail && rawEmail.toLowerCase() !== "anonymous") {
+      const parts = rawEmail.split('@');
+      const localPart = parts[0] || '';
+      const domainPart = parts[1] || '';
       const emailRegex = /^[a-zA-Z0-9._%+'&-]+@(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(rawEmail) || rawEmail.length > 254) {
+      if (
+        parts.length !== 2 ||
+        rawEmail.length > 254 ||
+        localPart.length === 0 ||
+        localPart.length > 64 ||
+        domainPart.length === 0 ||
+        domainPart.length > 253 ||
+        rawEmail.includes('..') ||
+        localPart.startsWith('.') ||
+        localPart.endsWith('.') ||
+        !emailRegex.test(rawEmail)
+      ) {
         alert("Please enter a valid email address or leave it blank.");
         return;
       }
     }
 
-    // Security: Sanitize control chars, Trojan Source BIDI, and HTML special chars
+    // Security: Normalize CRLF, strip unpaired surrogates/control chars/Trojan Source BIDI, and escape HTML special chars
     const sanitize = (str, maxLen = 2000) =>
-      str.slice(0, maxLen)
+      str.trim()
+        .slice(0, maxLen)
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '')
+        .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
         .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u0080-\u009F\u200B-\u200D\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+        .trim()
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;').replace(/`/g, '&#x60;');
+
+    const safeMessage = sanitize(rawText, 1000);
+    if (!safeMessage) {
+      alert("Please write a short description.");
+      return;
+    }
 
     submitBtn.disabled = true;
     submitBtn.textContent = "Submitting...";
@@ -329,7 +383,7 @@
     const payload = {
       projectName: (window.FEEDBACK_CONFIG && window.FEEDBACK_CONFIG.projectName) || document.title || "Web App",
       type: selectedType,
-      message: sanitize(rawText, 1000),
+      message: safeMessage,
       email: rawEmail ? sanitize(rawEmail, 254) : "Anonymous",
       url: window.location.href,
       viewport: `${window.innerWidth}x${window.innerHeight}`,
@@ -351,10 +405,9 @@
     formContainer.style.display = 'none';
     successMsg.style.display = 'block';
 
-    setTimeout(() => {
+    closeTimeoutId = setTimeout(() => {
+      closeTimeoutId = null;
       closeModal();
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Send to Team";
     }, 2200);
   });
 })();

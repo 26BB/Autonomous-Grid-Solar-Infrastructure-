@@ -22,6 +22,7 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
 
   const handleClose = useCallback(() => {
     setSubmitted(false);
+    setFormData({ name: '', utility: '', role: '', message: '' });
     resetEmail();
     onClose();
   }, [onClose, resetEmail]);
@@ -37,30 +38,40 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
 
   if (!isOpen) return null;
 
+  const stripControlChars = (value: string, maxLength: number) =>
+    value
+      .trim()
+      .slice(0, maxLength)
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '')
+      .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '')
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F\u0080-\u009F\u200B-\u200D\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '')
+      .trim();
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const { isValid, cleanEmail } = validateAndSanitize('Please provide a valid email address.');
+    const { isValid } = validateAndSanitize('Please provide a valid email address.');
     if (!isValid) return;
 
-    const cleanName = sanitizeInput(formData.name, 100);
-    const cleanUtility = sanitizeInput(formData.utility, 100);
-    if (!cleanName) {
+    // Validate with sanitizeInput for control/BIDI/empty checks, while keeping
+    // unescaped text in React state because JSX escapes text nodes automatically
+    // (avoiding literal "&#x27;" / "&amp;" rendering and double-escaping on resubmit).
+    if (!sanitizeInput(formData.name, 100)) {
       setError('Please provide your name.');
       return;
     }
-    if (!cleanUtility) {
+    if (!sanitizeInput(formData.utility, 100)) {
       setError('Please provide your utility or cooperative name.');
       return;
     }
 
-    const cleanData = {
-      name: cleanName,
-      utility: cleanUtility,
-      role: sanitizeInput(formData.role, 100),
-      message: sanitizeInput(formData.message, 1000),
-    };
-    setFormData(cleanData);
+    setFormData({
+      name: stripControlChars(formData.name, 100),
+      utility: stripControlChars(formData.utility, 100),
+      role: stripControlChars(formData.role, 100),
+      message: stripControlChars(formData.message, 1000),
+    });
     setSubmitted(true);
   };
 
@@ -97,8 +108,9 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-slate-300 uppercase text-[10px]">Your Name</label>
+                  <label htmlFor="contact-name" className="text-slate-300 uppercase text-[10px]">Your Name</label>
                   <input
+                    id="contact-name"
                     type="text"
                     required
                     maxLength={100}
@@ -109,8 +121,9 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-slate-300 uppercase text-[10px]">Utility / Co-op</label>
+                  <label htmlFor="contact-utility" className="text-slate-300 uppercase text-[10px]">Utility / Co-op</label>
                   <input
+                    id="contact-utility"
                     type="text"
                     required
                     maxLength={100}
@@ -124,8 +137,9 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-slate-300 uppercase text-[10px]">Official Email</label>
+                  <label htmlFor="contact-email" className="text-slate-300 uppercase text-[10px]">Official Email</label>
                   <input
+                    id="contact-email"
                     type="email"
                     required
                     maxLength={254}
@@ -136,8 +150,9 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-slate-300 uppercase text-[10px]">Title / Role</label>
+                  <label htmlFor="contact-role" className="text-slate-300 uppercase text-[10px]">Title / Role</label>
                   <input
+                    id="contact-role"
                     type="text"
                     maxLength={100}
                     value={formData.role}
@@ -149,8 +164,9 @@ export const ContactPortalModal: React.FC<ContactPortalModalProps> = React.memo(
               </div>
 
               <div className="space-y-1">
-                <label className="text-slate-300 uppercase text-[10px]">Specific Infrastructure Needs</label>
+                <label htmlFor="contact-message" className="text-slate-300 uppercase text-[10px]">Specific Infrastructure Needs</label>
                 <textarea
+                  id="contact-message"
                   rows={3}
                   maxLength={1000}
                   value={formData.message}

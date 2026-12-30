@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useModalFocusTrap } from '../utils/useModalFocusTrap';
+import { formatPaybackLabel } from '../utils/modelCalculations';
 
 interface BoardBriefModalProps {
   isOpen: boolean;
@@ -23,15 +24,29 @@ export const BoardBriefModal: React.FC<BoardBriefModalProps> = React.memo(({
   data,
 }) => {
   const [downloaded, setDownloaded] = useState(false);
+  const printTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const modalRef = useModalFocusTrap<HTMLDivElement>(isOpen);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setDownloaded(false);
+      if (printTimerRef.current !== null) {
+        clearTimeout(printTimerRef.current);
+        printTimerRef.current = null;
+      }
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (printTimerRef.current !== null) {
+        clearTimeout(printTimerRef.current);
+        printTimerRef.current = null;
+      }
+    };
   }, [isOpen, onClose]);
 
   // Security: Use Web Crypto API instead of Math.random() (CWE-338) for cryptographically secure ID generation
@@ -49,7 +64,11 @@ export const BoardBriefModal: React.FC<BoardBriefModalProps> = React.memo(({
 
   const handlePrintOrDownload = () => {
     setDownloaded(true);
-    setTimeout(() => {
+    if (printTimerRef.current !== null) {
+      clearTimeout(printTimerRef.current);
+    }
+    printTimerRef.current = setTimeout(() => {
+      printTimerRef.current = null;
       window.print();
     }, 300);
   };
@@ -141,7 +160,7 @@ export const BoardBriefModal: React.FC<BoardBriefModalProps> = React.memo(({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 my-3">
               <div className="p-3 bg-[#161F30] rounded border border-[#2A374F]">
                 <div className="text-[10px] text-slate-400">CAPITAL PAYBACK</div>
-                <div className="text-lg font-headline font-bold text-white mt-1">{data.paybackMonths} Months</div>
+                <div className="text-lg font-headline font-bold text-white mt-1">{formatPaybackLabel(data.paybackMonths)}</div>
               </div>
               <div className="p-3 bg-[#161F30] rounded border border-[#2A374F]">
                 <div className="text-[10px] text-slate-400">FEDERAL GRANT MATCH (75%)</div>

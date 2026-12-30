@@ -135,10 +135,11 @@ export const ProposalPackageModal: React.FC<ProposalPackageModalProps> = React.m
               />
 
               <div className="space-y-1.5">
-                <label className="text-slate-300 uppercase text-[11px]">
+                <label htmlFor="proposal-official-email" className="text-slate-300 uppercase text-[11px]">
                   Utility / Cooperative Official Email
                 </label>
                 <input
+                  id="proposal-official-email"
                   type="email"
                   required
                   value={email}
